@@ -23,6 +23,12 @@ SYSTEM_RULES = (
 )
 
 
+def _check(resp: requests.Response, provider: str) -> None:
+    """Raise an error that includes the provider's explanation."""
+    if not resp.ok:
+        raise RuntimeError(f"{provider} HTTP {resp.status_code}: {resp.text[:300]}")
+
+
 class AIUnavailable(Exception):
     """Raised when both Groq and Gemini fail."""
 
@@ -51,6 +57,12 @@ def _groq(prompt: str, image: tuple[str, str] | None) -> str:
     key = _cfg("GROQ_API_KEY")
     if not key:
         raise RuntimeError("GROQ_API_KEY not set")
+    if image:
+        model = _cfg("GROQ_VISION_MODEL")
+        if not model:
+            raise RuntimeError("GROQ_VISION_MODEL not set in .env (run check_models.py)")
+    else:
+        model = _cfg("GROQ_TEXT_MODEL", "openai/gpt-oss-120b")
     content: list[dict] = [{"type": "text", "text": prompt}]
     if image:
         b64, mime = image
@@ -59,7 +71,7 @@ def _groq(prompt: str, image: tuple[str, str] | None) -> str:
         GROQ_URL,
         headers={"Authorization": f"Bearer {key}"},
         json={
-            "model": _cfg("GROQ_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct"),
+            "model": model,
             "messages": [
                 {"role": "system", "content": SYSTEM_RULES},
                 {"role": "user", "content": content},
@@ -68,7 +80,7 @@ def _groq(prompt: str, image: tuple[str, str] | None) -> str:
         },
         timeout=(5, float(_cfg("GROQ_TIMEOUT", "15"))),
     )
-    resp.raise_for_status()
+    _check(resp, "Groq")
     return resp.json()["choices"][0]["message"]["content"]
 
 
@@ -81,7 +93,7 @@ def _gemini(prompt: str, image: tuple[str, str] | None) -> str:
         b64, mime = image
         parts.append({"inline_data": {"mime_type": mime, "data": b64}})
     resp = requests.post(
-        GEMINI_URL.format(model=_cfg("GEMINI_MODEL", "gemini-2.5-flash")),
+        GEMINI_URL.format(model=_cfg("GEMINI_MODEL", "gemini-flash-latest")),
         headers={"x-goog-api-key": key},
         json={
             "systemInstruction": {"parts": [{"text": SYSTEM_RULES}]},
@@ -90,7 +102,7 @@ def _gemini(prompt: str, image: tuple[str, str] | None) -> str:
         },
         timeout=(5, float(_cfg("GEMINI_TIMEOUT", "45"))),
     )
-    resp.raise_for_status()
+    _check(resp, "Gemini")
     return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
 
 
@@ -103,7 +115,7 @@ def ask_ai(prompt: str, image: tuple[str, str] | None = None) -> AIResult:
             notes = f"Groq failed ({errors[0]}), used Gemini." if errors else ""
             return AIResult(text=text, provider=name, notes=notes)
         except Exception as exc:  # network, timeout, HTTP error, bad payload
-            errors.append(f"{name}: {type(exc).__name__}: {exc}")
+            errors.append(f"{name}: {exc}")
     raise AIUnavailable(" | ".join(errors))
 
 

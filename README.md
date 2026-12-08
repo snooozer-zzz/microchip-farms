@@ -19,6 +19,18 @@ API keys:
 - Groq: https://console.groq.com/keys
 - Gemini: https://aistudio.google.com/apikey
 
+## If the AI says "404" or "model not found"
+
+AI providers retire models regularly. Run:
+
+```bash
+python check_models.py
+```
+
+It lists the models your keys can use and tests the ones set in `.env`.
+Copy a working model name into `GROQ_VISION_MODEL`, `GROQ_TEXT_MODEL` or
+`GEMINI_MODEL` in `.env`, then restart the app.
+
 ## How it works
 
 - `ai_client.py`: tries Groq first (15 s timeout, set `GROQ_TIMEOUT`). On any error or
