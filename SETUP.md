@@ -1,4 +1,4 @@
-# How to run Farm Assistant in VS Code
+# How to run Bulb in VS Code
 
 A step-by-step guide for someone setting up the app for the first time.
 The steps are written for **Windows**. Mac/Linux differences are noted in *italics*.

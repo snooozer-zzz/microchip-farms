@@ -1,4 +1,4 @@
-"""Farm Assistant: run with `streamlit run app.py`.
+"""Bulb: run with `streamlit run app.py`.
 
 The app only RECOMMENDS. The farmer decides and carries out every action.
 """
@@ -22,7 +22,7 @@ import weather
 
 load_dotenv()
 
-st.set_page_config(page_title="Farm Assistant", page_icon="🌱", layout="wide")
+st.set_page_config(page_title="Bulb", page_icon="🌱", layout="wide")
 
 HAS_GROQ = bool(os.getenv("GROQ_API_KEY"))
 HAS_GEMINI = bool(os.getenv("GEMINI_API_KEY"))

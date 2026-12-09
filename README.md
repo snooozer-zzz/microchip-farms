@@ -1,4 +1,4 @@
-# Farm Assistant
+# Bulb
 
 A Python app for farmers. It identifies plants from photos, checks plant health,
 suggests care routines, tracks plant growth, warns about weather, and shows soil/water

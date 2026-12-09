@@ -1,4 +1,4 @@
-# Put Farm Assistant online for phones
+# Put Bulb online for phones
 
 After these steps the app has a web address (for example `https://microchip-farms.streamlit.app`)
 that farmers open on their phone, log in with a password, and add to their home screen.
@@ -19,7 +19,7 @@ Total time: about 30 minutes.
 1. Go to <https://supabase.com> and click **Start your project**. Sign up (signing in with
    GitHub is easiest).
 2. Click **New project**.
-   - **Name:** `farm-assistant`
+   - **Name:** `bulb`
    - **Database password:** click **Generate a password**, then **copy it and keep it safe**.
      If you type your own, use only letters and numbers, because symbols such as `@` or `#`
      break the connection address.
@@ -98,7 +98,7 @@ public group).
 1. Open the app address in **Safari** and log in.
 2. Tap the **Share** button (square with an arrow) → **Add to Home Screen** → **Add**.
 
-The Farm Assistant icon now opens the app like a normal app.
+The Bulb icon now opens the app like a normal app.
 
 **Tips for phone users:**
 - Tap **»** at the top left to open the menu with the language and farm location.

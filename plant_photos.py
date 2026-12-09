@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 import requests
 
-HEADERS = {"User-Agent": "FarmAssistant/1.0 (farming helper app)"}
+HEADERS = {"User-Agent": "Bulb/1.0 (farming helper app)"}
 
 
 def _inaturalist(name: str) -> dict | None:

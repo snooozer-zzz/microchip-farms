@@ -13,7 +13,7 @@ _ORDER = list(LANGUAGES)
 # key: (English, Chinese, Malay, Tamil)
 STRINGS: dict[str, tuple[str, str, str, str]] = {
     # --- General ---
-    "app_title": ("Farm Assistant", "农场助手", "Pembantu Ladang", "பண்ணை உதவியாளர்"),
+    "app_title": ("Bulb", "Bulb", "Bulb", "Bulb"),
     "farm_location": ("Farm location", "农场位置", "Lokasi ladang", "பண்ணை இருப்பிடம்"),
     "main_crop": ("Main crop (optional)", "主要作物（可选）", "Tanaman utama (pilihan)",
                   "முக்கிய பயிர் (விருப்பத்தேர்வு)"),
