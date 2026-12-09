@@ -53,23 +53,38 @@ def daily_rows(data: dict) -> list[dict]:
     } for i in range(len(d["time"]))]
 
 
-def find_warnings(rows: list[dict]) -> list[str]:
+WARNING_TEXT_EN = {
+    "frost": "Frost risk on {date}: low of {value}°C",
+    "heat": "Heat stress on {date}: high of {value}°C",
+    "rain": "Heavy rain on {date}: {value} mm (flooding/runoff risk)",
+    "wind": "Strong wind on {date}: up to {value} km/h",
+    "dry": "Dry spell: little or no rain for the last {value} forecast days",
+}
+
+
+def warning_items(rows: list[dict]) -> list[dict]:
+    """Warnings as data: [{"kind", "date", "value"}]. The app translates them."""
     out = []
     dry_run = 0
     for r in rows:
         day = r["date"]
         if r["min_c"] is not None and r["min_c"] <= FROST_C:
-            out.append(f"Frost risk on {day}: low of {r['min_c']}°C")
+            out.append({"kind": "frost", "date": day, "value": r["min_c"]})
         if r["max_c"] is not None and r["max_c"] >= HEAT_C:
-            out.append(f"Heat stress on {day}: high of {r['max_c']}°C")
+            out.append({"kind": "heat", "date": day, "value": r["max_c"]})
         if (r["rain_mm"] or 0) >= HEAVY_RAIN_MM:
-            out.append(f"Heavy rain on {day}: {r['rain_mm']} mm (flooding/runoff risk)")
+            out.append({"kind": "rain", "date": day, "value": r["rain_mm"]})
         if (r["wind_kmh"] or 0) >= WIND_KMH:
-            out.append(f"Strong wind on {day}: up to {r['wind_kmh']} km/h")
+            out.append({"kind": "wind", "date": day, "value": r["wind_kmh"]})
         dry_run = dry_run + 1 if (r["rain_mm"] or 0) < 1 else 0
     if dry_run >= DRY_SPELL_DAYS:
-        out.append(f"Dry spell: little or no rain for the last {dry_run} forecast days")
+        out.append({"kind": "dry", "date": "", "value": dry_run})
     return out
+
+
+def find_warnings(rows: list[dict]) -> list[str]:
+    """Warnings as English sentences (used in AI prompts)."""
+    return [WARNING_TEXT_EN[w["kind"]].format(**w) for w in warning_items(rows)]
 
 
 def summarize(rows: list[dict]) -> str:

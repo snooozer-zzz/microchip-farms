@@ -1,5 +1,7 @@
-streamlit>=1.40
+streamlit>=1.49
 requests>=2.31
 python-dotenv>=1.0
 pandas>=2.0
 pillow>=10.0
+gTTS>=2.5
+psycopg[binary]>=3.1
