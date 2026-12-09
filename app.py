@@ -32,7 +32,7 @@ def ai_error(exc: Exception) -> None:
 # ---------- Sidebar ----------
 with st.sidebar:
     st.title("🌱 Farm Assistant")
-    location = st.text_input("Farm location", os.getenv("DEFAULT_LOCATION", "Nairobi"))
+    location = st.text_input("Farm location", os.getenv("DEFAULT_LOCATION", "Singapore"))
     crop = st.text_input("Main crop (optional)", "")
     st.divider()
     st.write("AI keys loaded:")
