@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Farm Assistant | Team Project Zero | HackRift 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --dark: #16261d;
+    --dark2: #1d3326;
+    --lime: #c5f432;
+    --green: #3b8f4d;
+    --deep: #2c5e3a;
+    --pale: #edf5e8;
+    --ink: #16261d;
+    --muted: #6b7f72;
+    --orange: #e5562c;
+    --amber: #f2b035;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #0c1510; font-family: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+
+  /* Each slide is 1280x720 and is scaled to fit the window. */
+  .deck { height: 100vh; overflow-y: scroll; scroll-snap-type: y mandatory; }
+  .frame { height: 100vh; scroll-snap-align: start; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .slide {
+    width: 1280px; height: 720px; flex: none; position: relative;
+    background: #fff; color: var(--ink); padding: 56px 72px;
+    transform-origin: center center;
+  }
+  .slide.dark { background: var(--dark); color: #fff; }
+  .num { position: absolute; right: 40px; bottom: 24px; font-size: 16px; color: var(--muted); }
+
+  h1 { font-size: 64px; line-height: 1.1; color: var(--lime); }
+  h2 { font-size: 46px; text-align: center; margin-bottom: 36px; }
+  .dark h2 { color: #fff; }
+  p, li { font-size: 24px; line-height: 1.4; }
+  .sub { color: #9fb3a5; font-size: 26px; }
+  .rule { width: 96px; height: 6px; background: var(--lime); border-radius: 3px; margin: 32px 0; }
+  .note { position: absolute; left: 72px; bottom: 28px; font-size: 16px; color: var(--muted); }
+
+  .cards { display: flex; gap: 28px; justify-content: center; }
+  .card { background: var(--pale); border: 1px solid #d5e5cf; border-radius: 22px; padding: 30px 26px; flex: 1; text-align: center; }
+  .card .icon { font-size: 54px; margin-bottom: 8px; }
+  .card h3 { font-size: 28px; margin-bottom: 10px; }
+  .card p { font-size: 21px; color: #33473a; }
+  .big { font-size: 78px; font-weight: 800; line-height: 1; margin: 10px 0 14px; }
+  .c-orange { color: var(--orange); } .c-amber { color: var(--amber); } .c-grey { color: #6e8274; } .c-green { color: var(--green); }
+
+  .flow { display: flex; align-items: stretch; gap: 14px; }
+  .step { background: var(--pale); border-radius: 20px; padding: 24px 16px; flex: 1; text-align: center; border: 1px solid #d5e5cf; }
+  .step .icon { font-size: 46px; }
+  .step b { display: block; font-size: 23px; margin: 8px 0 6px; }
+  .step span { font-size: 18px; color: #45594c; line-height: 1.3; display: block; }
+  .arrow { align-self: center; font-size: 34px; color: var(--muted); }
+  .extras { display: flex; gap: 28px; margin-top: 28px; }
+  .extras .card { text-align: left; padding: 22px 26px; }
+  .extras .card h3 { font-size: 24px; }
+
+  .phone { width: 360px; background: var(--dark); border-radius: 36px; padding: 18px; box-shadow: 0 14px 30px rgba(0,0,0,.25); }
+  .screen { background: #fff; border-radius: 22px; padding: 22px; }
+  .screen .leaf { background: var(--pale); border-radius: 12px; text-align: center; font-size: 78px; padding: 12px 0; }
+  .bar { height: 14px; background: var(--pale); border-radius: 8px; margin: 10px 0 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--green); }
+  .tick { font-size: 18px; margin: 6px 0; }
+  .tick:before { content: "●"; color: var(--lime); text-shadow: 0 0 0 var(--green); margin-right: 10px; }
+
+  .two { display: flex; gap: 48px; align-items: center; }
+  .two > div { flex: 1; }
+  .pts { list-style: none; }
+  .pts li { display: flex; gap: 16px; align-items: center; margin: 18px 0; font-weight: 600; }
+  .pts .dot { width: 56px; height: 56px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; font-size: 28px; flex: none; }
+
+  table { width: 100%; border-collapse: separate; border-spacing: 0 8px; font-size: 21px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 14px; font-size: 18px; }
+  td { background: var(--pale); padding: 12px 14px; }
+  td:first-child { border-radius: 12px 0 0 12px; font-weight: 600; }
+  td:last-child { border-radius: 0 12px 12px 0; }
+
+  .road { display: flex; gap: 22px; margin-top: 30px; }
+  .col { flex: 1; border-radius: 22px; padding: 26px 22px; background: var(--pale); border: 1px solid #d5e5cf; }
+  .col.now { background: var(--dark); color: #fff; border: none; }
+  .col.now h3 { color: var(--lime); }
+  .col h3 { font-size: 28px; margin-bottom: 12px; }
+  .col li { font-size: 21px; margin: 8px 0 8px 22px; }
+
+  .tag { display: inline-block; background: var(--lime); color: var(--dark); border-radius: 20px; padding: 4px 16px; font-size: 18px; font-weight: 700; }
+  code { background: rgba(255,255,255,.12); padding: 2px 8px; border-radius: 6px; font-size: 24px; }
+
+  .hint { position: fixed; right: 16px; bottom: 10px; color: #6b7f72; font-size: 13px; }
+
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    html, body { background: #fff; }
+    .deck { height: auto; overflow: visible; }
+    .frame { height: 720px; width: 1280px; page-break-after: always; break-after: page; }
+    .slide { transform: none !important; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+  <!-- 1. Title -->
+  <div class="frame"><section class="slide dark">
+    <div style="height:100%; display:flex; flex-direction:column; justify-content:center;">
+      <h1>Farm Assistant</h1>
+      <p style="font-size:38px; margin-top:14px; font-weight:600;">A plant doctor in your pocket</p>
+      <div class="rule"></div>
+      <p class="sub">Team Project Zero &nbsp;|&nbsp; HackRift 2026</p>
+    </div>
+    <div style="position:absolute; right:90px; top:150px; font-size:260px;">🌱</div>
+  </section></div>
+
+  <!-- 2. Problem -->
+  <div class="frame"><section class="slide">
+    <h2>Pests and disease cost farmers billions</h2>
+    <div class="cards">
+      <div class="card"><div class="icon">🌾</div><div class="big c-orange">40%</div><p>of food crops lost to plant pests every year</p></div>
+      <div class="card"><div class="icon">💵</div><div class="big c-amber">$220B+</div><p>trade losses from plant pests, every year</p></div>
+      <div class="card"><div class="icon">🐛</div><div class="big c-grey">$70B+</div><p>cost of invasive pests worldwide</p></div>
+    </div>
+    <div class="note">Source: FAO. Confirm the figures and year against the original FAO / IPPC page before presenting.</div>
+    <div class="num">2</div>
+  </section></div>
+
+  <!-- 3. Gap -->
+  <div class="frame"><section class="slide">
+    <h2>Smart farming exists. Most farmers can't afford it.</h2>
+    <div class="cards" style="align-items:stretch;">
+      <div class="card">
+        <div class="icon">🏭</div><h3>Vertical farm</h3>
+        <p>Cameras, sensors and AI watch every plant</p>
+        <div class="big c-orange" style="font-size:54px;">$$$$$</div>
+      </div>
+      <div class="card">
+        <div class="icon">🧑‍🌾</div><h3>Everyday farmer</h3>
+        <p>Checks leaves by eye and hopes for the best</p>
+        <div class="big c-grey" style="font-size:54px;">Eyes only</div>
+      </div>
+    </div>
+    <div class="num">3</div>
+  </section></div>
+
+  <!-- 4. Solution -->
+  <div class="frame"><section class="slide">
+    <h2>Point. Scan. Know.</h2>
+    <div class="two">
+      <ul class="pts">
+        <li><span class="dot">📷</span> Take or upload a photo of a leaf</li>
+        <li><span class="dot">🌿</span> Get the plant and its health: healthy, stressed or sick</li>
+        <li><span class="dot">📋</span> Get a care routine and next steps</li>
+        <li><span class="dot">🌐</span> Works in a phone browser. Just a link, no app store.</li>
+      </ul>
+      <div style="display:flex; justify-content:center;">
+        <div class="phone"><div class="screen">
+          <div class="leaf">🍃</div>
+          <p style="font-weight:700; font-size:24px; margin-top:12px;">Tomato · 🔴 Sick</p>
+          <div class="bar"><i style="width:84%"></i></div>
+          <p style="font-size:15px; color:var(--muted);">Example screen · confidence shown on every result</p>
+          <div class="tick">Remove affected leaves</div>
+          <div class="tick">Improve airflow</div>
+          <div class="tick">Ask an expert if it spreads</div>
+        </div></div>
+      </div>
+    </div>
+    <div class="num">4</div>
+  </section></div>
+
+  <!-- 5. How it works -->
+  <div class="frame"><section class="slide">
+    <h2>How it works</h2>
+    <div class="flow">
+      <div class="step"><div class="icon">📷</div><b>Photo</b><span>Camera or upload, one or a whole folder</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="icon">🧠</div><b>Vision AI</b><span>Groq first, Gemini as automatic backup</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="icon">✅</div><b>Diagnosis + confidence</b><span>Plant, health, severity, problems</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="icon">📝</div><b>What to do</b><span>Suggested actions and care routine</span></div>
+    </div>
+    <div class="extras">
+      <div class="card"><h3>⛅ Weather warnings</h3><p>7-day forecast from Open-Meteo, no key needed. Flags frost, heat, heavy rain, strong wind and dry spells.</p></div>
+      <div class="card"><h3>📡 Soil and water sensors</h3><p>Moisture, N, P, K, soil pH, water pH, EC and nitrate for 3 zones. Simulated for now.</p></div>
+    </div>
+    <div class="num">5</div>
+  </section></div>
+
+  <!-- 6. Batch scan -->
+  <div class="frame"><section class="slide">
+    <h2>Scan a whole field in one go</h2>
+    <div class="flow">
+      <div class="step"><div class="icon">📁</div><b>Pick a folder</b><span>Every photo inside is included, other files are skipped</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="icon">⏳</div><b>Analyze all</b><span>Progress bar, one photo at a time</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="icon">📊</div><b>Summary table</b><span>🟢 healthy · 🟡 needs attention · ⚪ unclear</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="icon">⬇️</div><b>CSV report</b><span>Keep a record, open in Excel or Sheets</span></div>
+    </div>
+    <p style="text-align:center; margin-top:36px; color:#33473a;">A failed or unreadable photo becomes a row with the reason. It never stops the batch.</p>
+    <div class="num">6</div>
+  </section></div>
+
+  <!-- 7. Honest AI -->
+  <div class="frame"><section class="slide dark">
+    <h2>It recommends. The farmer decides.</h2>
+    <div class="cards">
+      <div class="card" style="background:var(--dark2); border-color:#2e4a39;">
+        <div class="icon">❓</div><h3 style="color:var(--lime);">Says when unsure</h3>
+        <p style="color:#cfe0d3;">On a single scan, under 60% confidence, the app tells the farmer to retake the photo or ask an expert.</p>
+      </div>
+      <div class="card" style="background:var(--dark2); border-color:#2e4a39;">
+        <div class="icon">🧑‍⚕️</div><h3 style="color:var(--lime);">Expert help pointer</h3>
+        <p style="color:#cfe0d3;">Each diagnosis says when to call an agronomist.</p>
+      </div>
+      <div class="card" style="background:var(--dark2); border-color:#2e4a39;">
+        <div class="icon">🔍</div><h3 style="color:var(--lime);">Transparent</h3>
+        <p style="color:#cfe0d3;">Every answer shows which AI replied and whether the backup was used.</p>
+      </div>
+    </div>
+    <div class="num">7</div>
+  </section></div>
+
+  <!-- 8. Status -->
+  <div class="frame"><section class="slide">
+    <h2>What works today</h2>
+    <table>
+      <tr><th>Feature</th><th>Status</th><th>Notes</th></tr>
+      <tr><td>Plant ID and health check</td><td>✅ Working</td><td>Camera or upload, with confidence</td></tr>
+      <tr><td>Batch folder scan and CSV</td><td>✅ Working</td><td>Summary counts and per-photo detail</td></tr>
+      <tr><td>Care routines by species</td><td>✅ Working</td><td>Tuned to the farm location</td></tr>
+      <tr><td>Weather warnings</td><td>✅ Working</td><td>Live forecast, five warning types</td></tr>
+      <tr><td>Soil and water sensors</td><td>🟡 Simulated</td><td>Swap in a real reader later, UI stays the same</td></tr>
+      <tr><td>Works offline</td><td>🔜 Planned</td><td>Needs an on-device model. Today the AI runs in the cloud.</td></tr>
+    </table>
+    <div class="num">8</div>
+  </section></div>
+
+  <!-- 9. Roadmap -->
+  <div class="frame"><section class="slide">
+    <h2>Roadmap</h2>
+    <div class="road">
+      <div class="col now"><h3>Now</h3><ul>
+        <li>Photo and batch scan</li><li>Care routines</li><li>Weather warnings</li><li>Simulated sensors</li></ul></div>
+      <div class="col"><h3>Next</h3><ul>
+        <li>Real sensor input</li><li>Local languages and voice advice</li><li>Pilot with real farms</li></ul></div>
+      <div class="col"><h3>Later</h3><ul>
+        <li>Offline on-device model</li><li>Outbreak map for neighbours</li><li>Drone and greenhouse camera input</li></ul></div>
+    </div>
+    <div class="num">9</div>
+  </section></div>
+
+  <!-- 10. Close -->
+  <div class="frame"><section class="slide dark">
+    <div style="height:100%; display:flex; flex-direction:column; justify-content:center;">
+      <h1 style="font-size:60px; color:#fff;">Smart-farm tools,<br><span style="color:var(--lime);">for every farm</span></h1>
+      <div class="rule"></div>
+      <p class="sub">Code and demo</p>
+      <p style="margin-top:8px;"><code>github.com/snooozer-zzz/microchip-farms</code></p>
+    </div>
+    <div class="num" style="color:#6b7f72;">10</div>
+  </section></div>
+
+</div>
+<div class="hint">← ↑ ↓ → to move · Ctrl/Cmd+P to save as PDF</div>
+
+<script>
+  // Scale the 1280x720 slide to fit the window.
+  function fit() {
+    const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    document.querySelectorAll('.slide').forEach(el => { el.style.transform = 'scale(' + s + ')'; });
+  }
+  window.addEventListener('resize', fit); fit();
+
+  // Arrow keys / space move one slide.
+  const deck = document.getElementById('deck');
+  document.addEventListener('keydown', e => {
+    const h = window.innerHeight;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { deck.scrollBy({ top: h, behavior: 'smooth' }); e.preventDefault(); }
+    if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { deck.scrollBy({ top: -h, behavior: 'smooth' }); e.preventDefault(); }
+  });
+</script>
+</body>
+</html>
