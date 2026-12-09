@@ -51,8 +51,8 @@ if "sim" not in st.session_state:
     st.session_state.sim = sensors.SensorSimulator()
 sim: sensors.SensorSimulator = st.session_state.sim
 
-tab_scan, tab_care, tab_weather, tab_sensors = st.tabs(
-    ["📷 Scan plant", "📋 Care routines", "⛅ Weather", "📡 Soil & water sensors"])
+tab_scan, tab_batch, tab_care, tab_weather, tab_sensors = st.tabs(
+    ["📷 Scan plant", "📁 Batch scan", "📋 Care routines", "⛅ Weather", "📡 Soil & water sensors"])
 
 # ---------- Scan plant ----------
 with tab_scan:
@@ -106,6 +106,105 @@ with tab_scan:
             if (data.get("diagnosis_confidence") or 0) < 60:
                 st.warning("Low confidence. Take another photo or ask an expert.")
         show_provider(res)
+
+# ---------- Batch scan ----------
+with tab_batch:
+    st.subheader("Scan many photos at once")
+    st.caption("Upload a batch of plant photos. Each one is identified and checked for "
+               "health, then summarized in a table you can download.")
+
+    photos = st.file_uploader(
+        "Upload plant photos", type=["jpg", "jpeg", "png", "webp"],
+        accept_multiple_files=True, key="batch_photos")
+
+    if photos:
+        st.write(f"{len(photos)} photo(s) ready.")
+
+    HEALTH_ICON = {"healthy": "🟢", "stressed": "🟡", "sick": "🔴", "unclear": "⚪"}
+
+    if photos and st.button("Analyze all photos", type="primary",
+                            disabled=not HAS_AI, help=None if HAS_AI else NO_KEY_HELP):
+        rows = []
+        details = []
+        progress = st.progress(0.0, text="Starting...")
+        for idx, photo in enumerate(photos, start=1):
+            progress.progress(idx / len(photos), text=f"Analyzing {idx}/{len(photos)}: {photo.name}")
+            try:
+                data, res = ai.analyze_plant(photo.getvalue(), crop)
+                if not data.get("plant_found", True):
+                    rows.append({
+                        "Photo": photo.name, "Plant": "—", "Health": "⚪ No plant found",
+                        "Severity": "—", "Confidence %": data.get("diagnosis_confidence", 0),
+                        "Problems": "; ".join(data.get("problems", [])) or "—",
+                    })
+                else:
+                    status = data.get("health_status", "unclear")
+                    rows.append({
+                        "Photo": photo.name,
+                        "Plant": data.get("common_name", "?"),
+                        "Health": f"{HEALTH_ICON.get(status, '⚪')} {status.capitalize()}",
+                        "Severity": data.get("severity", "?"),
+                        "Confidence %": data.get("diagnosis_confidence", 0),
+                        "Problems": "; ".join(data.get("problems", [])) or "—",
+                    })
+                details.append((photo, data, res))
+            except ai.AIUnavailable as exc:
+                rows.append({"Photo": photo.name, "Plant": "—", "Health": "⚠️ AI unavailable",
+                             "Severity": "—", "Confidence %": 0, "Problems": str(exc)})
+            except Exception as exc:
+                rows.append({"Photo": photo.name, "Plant": "—", "Health": "⚠️ Could not read answer",
+                             "Severity": "—", "Confidence %": 0,
+                             "Problems": f"{type(exc).__name__}: {exc}"})
+        progress.empty()
+        st.session_state.batch = {"rows": rows, "details": details}
+
+    if "batch" in st.session_state:
+        rows = st.session_state.batch["rows"]
+        details = st.session_state.batch["details"]
+
+        # Headline counts
+        healthy = sum(1 for r in rows if r["Health"].endswith("Healthy"))
+        attention = sum(1 for r in rows if r["Health"].endswith(("Stressed", "Sick")))
+        other = len(rows) - healthy - attention
+        m1, m2, m3 = st.columns(3)
+        m1.metric("🟢 Healthy", healthy)
+        m2.metric("🟡 Needs attention", attention)
+        m3.metric("⚪ Unclear / errors", other)
+
+        summary = pd.DataFrame(rows)
+        st.dataframe(
+            summary, hide_index=True, use_container_width=True,
+            column_config={
+                "Confidence %": st.column_config.ProgressColumn(
+                    "Confidence %", format="%d%%", min_value=0, max_value=100),
+            },
+        )
+        st.download_button(
+            "⬇️ Download report (CSV)",
+            summary.to_csv(index=False).encode("utf-8"),
+            file_name="plant_health_report.csv", mime="text/csv")
+
+        with st.expander("See per-photo details"):
+            for photo, data, res in details:
+                st.markdown(f"**{photo.name}**")
+                dc1, dc2 = st.columns([1, 2])
+                dc1.image(photo, use_container_width=True)
+                with dc2:
+                    if not data.get("plant_found", True):
+                        st.warning("No clear plant found. " + "; ".join(data.get("problems", [])))
+                    else:
+                        status = data.get("health_status", "unclear")
+                        st.write(f"**{data.get('common_name', '?')}** "
+                                 f"({data.get('scientific_name', '')})")
+                        st.write(f"Health: {HEALTH_ICON.get(status, '⚪')} {status.capitalize()} · "
+                                 f"severity {data.get('severity', '?')} · "
+                                 f"confidence {data.get('diagnosis_confidence', '?')}%")
+                        if data.get("problems"):
+                            st.markdown("Problems: " + "; ".join(data["problems"]))
+                        if data.get("immediate_actions"):
+                            st.markdown("Suggested actions: " + "; ".join(data["immediate_actions"]))
+                    show_provider(res)
+                st.divider()
 
 # ---------- Care routines ----------
 with tab_care:
