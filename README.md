@@ -8,6 +8,9 @@ Languages: English, 中文, Bahasa Melayu, தமிழ் (pick one at the top 
 
 ## Run in VS Code
 
+First time? Follow the step-by-step guide in [SETUP.md](SETUP.md).
+
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate           # Mac/Linux: source .venv/bin/activate
