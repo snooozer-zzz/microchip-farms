@@ -204,7 +204,8 @@ def scan_speech_text(data: dict) -> str:
 
 
 # ---------- Password ----------
-APP_PASSWORD = os.getenv("APP_PASSWORD", "")
+# Spaces around the password are ignored: phone keyboards often add one after a word.
+APP_PASSWORD = os.getenv("APP_PASSWORD", "").strip()
 
 
 def require_password() -> None:
@@ -218,7 +219,7 @@ def require_password() -> None:
     with st.form("login"):
         password = st.text_input(t("password"), type="password")
         if st.form_submit_button(t("log_in"), type="primary"):
-            if hmac.compare_digest(password.encode(), APP_PASSWORD.encode()):
+            if hmac.compare_digest(password.strip().encode(), APP_PASSWORD.encode()):
                 st.session_state.authenticated = True
                 st.session_state.lang = LANG  # keep the chosen language after login
                 st.rerun()
