@@ -78,6 +78,81 @@ STRINGS: dict[str, tuple[str, str, str, str]] = {
                   "தட்டவும். பின்புறக் கேமராவைப் பயன்படுத்த \"புகைப்படத்தைப் பதிவேற்று\" என்பதைத் "
                   "தேர்ந்தெடுக்கவும்."),
 
+    "db_error": ("Could not connect to the online database, so growth records and feedback are "
+                 "not available right now. The rest of the app still works.",
+                 "无法连接在线数据库，因此暂时无法使用生长记录和反馈。应用的其他功能仍可正常使用。",
+                 "Tidak dapat menyambung ke pangkalan data dalam talian, jadi rekod pertumbuhan dan "
+                 "maklum balas tidak tersedia buat masa ini. Bahagian lain aplikasi masih berfungsi.",
+                 "ஆன்லைன் தரவுத்தளத்துடன் இணைக்க முடியவில்லை, எனவே வளர்ச்சிப் பதிவுகளும் "
+                 "கருத்துகளும் இப்போது கிடைக்காது. பயன்பாட்டின் மற்ற பகுதிகள் இன்னும் செயல்படும்."),
+    "db_reason_brackets": ("Likely cause: DATABASE_URL still contains [YOUR-PASSWORD] or square "
+                           "brackets. Replace it with the real database password, without brackets.",
+                           "可能原因：DATABASE_URL 中仍有 [YOUR-PASSWORD] 或方括号。请换成真实的数据库密码，不要保留方括号。",
+                           "Kemungkinan punca: DATABASE_URL masih mengandungi [YOUR-PASSWORD] atau "
+                           "tanda kurung siku. Gantikan dengan kata laluan sebenar, tanpa tanda kurung.",
+                           "சாத்தியமான காரணம்: DATABASE_URL இல் இன்னும் [YOUR-PASSWORD] அல்லது சதுர "
+                           "அடைப்புக்குறிகள் உள்ளன. அடைப்புக்குறிகள் இல்லாமல் உண்மையான கடவுச்சொல்லை இடவும்."),
+    "db_reason_direct": ("Likely cause: DATABASE_URL is the Supabase \"Direct connection\" address. "
+                         "In Supabase click Connect and copy the \"Session pooler\" address instead.",
+                         "可能原因：DATABASE_URL 使用的是 Supabase 的“Direct connection”地址。请在 Supabase 点击 Connect，改为复制“Session pooler”地址。",
+                         "Kemungkinan punca: DATABASE_URL ialah alamat \"Direct connection\" Supabase. "
+                         "Dalam Supabase, klik Connect dan salin alamat \"Session pooler\".",
+                         "சாத்தியமான காரணம்: DATABASE_URL என்பது Supabase \"Direct connection\" முகவரி. "
+                         "Supabase இல் Connect ஐக் கிளிக் செய்து \"Session pooler\" முகவரியை நகலெடுக்கவும்."),
+    "db_reason_format": ("Likely cause: DATABASE_URL is not a valid address. It must start with "
+                         "postgresql:// and be copied in full from Supabase.",
+                         "可能原因：DATABASE_URL 不是有效地址。它必须以 postgresql:// 开头，并从 Supabase 完整复制。",
+                         "Kemungkinan punca: DATABASE_URL bukan alamat yang sah. Ia mesti bermula "
+                         "dengan postgresql:// dan disalin sepenuhnya dari Supabase.",
+                         "சாத்தியமான காரணம்: DATABASE_URL சரியான முகவரி அல்ல. அது postgresql:// "
+                         "என்று தொடங்க வேண்டும், Supabase இலிருந்து முழுமையாக நகலெடுக்கப்பட வேண்டும்."),
+    "db_reason_password": ("Likely cause: the database password inside DATABASE_URL is wrong. "
+                           "Reset it in Supabase (Project Settings, Database) and update the secret.",
+                           "可能原因：DATABASE_URL 中的数据库密码错误。请在 Supabase（Project Settings → Database）重置密码并更新密钥。",
+                           "Kemungkinan punca: kata laluan pangkalan data dalam DATABASE_URL salah. "
+                           "Tetapkan semula di Supabase (Project Settings, Database) dan kemas kini rahsia.",
+                           "சாத்தியமான காரணம்: DATABASE_URL இல் உள்ள தரவுத்தளக் கடவுச்சொல் தவறு. "
+                           "Supabase இல் (Project Settings, Database) மீட்டமைத்து ரகசியத்தைப் புதுப்பிக்கவும்."),
+    "db_reason_user": ("Likely cause: the user name in DATABASE_URL is wrong. For the Session pooler "
+                       "it looks like postgres.abcdefghij (with your project ID).",
+                       "可能原因：DATABASE_URL 中的用户名错误。Session pooler 的用户名格式为 postgres.abcdefghij（含项目 ID）。",
+                       "Kemungkinan punca: nama pengguna dalam DATABASE_URL salah. Untuk Session "
+                       "pooler ia seperti postgres.abcdefghij (dengan ID projek anda).",
+                       "சாத்தியமான காரணம்: DATABASE_URL இல் பயனர் பெயர் தவறு. Session pooler க்கு "
+                       "அது postgres.abcdefghij போல இருக்கும் (உங்கள் திட்ட ID உடன்)."),
+    "db_reason_host": ("Likely cause: the server address in DATABASE_URL is wrong, or the password "
+                       "contains symbols such as @ or # that break the address. Use a password with "
+                       "only letters and numbers.",
+                       "可能原因：DATABASE_URL 中的服务器地址错误，或密码包含 @、# 等符号导致地址出错。请使用只含字母和数字的密码。",
+                       "Kemungkinan punca: alamat pelayan dalam DATABASE_URL salah, atau kata laluan "
+                       "mengandungi simbol seperti @ atau # yang merosakkan alamat. Gunakan kata laluan "
+                       "huruf dan nombor sahaja.",
+                       "சாத்தியமான காரணம்: DATABASE_URL இல் சேவையக முகவரி தவறு, அல்லது கடவுச்சொல்லில் "
+                       "@, # போன்ற குறியீடுகள் முகவரியை உடைக்கின்றன. எழுத்துகள் மற்றும் எண்கள் மட்டும் "
+                       "கொண்ட கடவுச்சொல்லைப் பயன்படுத்தவும்."),
+    "db_reason_timeout": ("Likely cause: the Supabase project is paused, or the address is wrong. "
+                          "Open the project on supabase.com and click Restore if it is paused.",
+                          "可能原因：Supabase 项目已暂停，或地址错误。请在 supabase.com 打开项目，如已暂停请点击 Restore。",
+                          "Kemungkinan punca: projek Supabase dijeda, atau alamat salah. Buka projek di "
+                          "supabase.com dan klik Restore jika ia dijeda.",
+                          "சாத்தியமான காரணம்: Supabase திட்டம் இடைநிறுத்தப்பட்டுள்ளது, அல்லது முகவரி "
+                          "தவறு. supabase.com இல் திட்டத்தைத் திறந்து, இடைநிறுத்தப்பட்டிருந்தால் Restore "
+                          "ஐக் கிளிக் செய்யவும்."),
+    "db_reason_driver": ("Likely cause: the database package is not installed. Make sure "
+                         "requirements.txt includes psycopg[binary] and reboot the app.",
+                         "可能原因：未安装数据库软件包。请确认 requirements.txt 包含 psycopg[binary]，然后重启应用。",
+                         "Kemungkinan punca: pakej pangkalan data tidak dipasang. Pastikan "
+                         "requirements.txt mengandungi psycopg[binary] dan mulakan semula aplikasi.",
+                         "சாத்தியமான காரணம்: தரவுத்தளத் தொகுப்பு நிறுவப்படவில்லை. requirements.txt "
+                         "இல் psycopg[binary] உள்ளதை உறுதிசெய்து பயன்பாட்டை மறுதொடக்கம் செய்யவும்."),
+    "db_reason_other": ("Check DATABASE_URL in the app's secrets (see DEPLOY.md, Part 1). The full "
+                        "error is in the app logs (Manage app).",
+                        "请检查应用密钥中的 DATABASE_URL（见 DEPLOY.md 第 1 部分）。完整错误信息在应用日志中（Manage app）。",
+                        "Semak DATABASE_URL dalam rahsia aplikasi (lihat DEPLOY.md, Bahagian 1). "
+                        "Ralat penuh ada dalam log aplikasi (Manage app).",
+                        "பயன்பாட்டின் ரகசியங்களில் DATABASE_URL ஐச் சரிபார்க்கவும் (DEPLOY.md, பகுதி 1). "
+                        "முழுப் பிழை பயன்பாட்டுப் பதிவுகளில் உள்ளது (Manage app)."),
+
     # --- Tabs ---
     "tab_scan": ("Scan plant", "扫描植物", "Imbas tanaman", "தாவர ஸ்கேன்"),
     "tab_batch": ("Batch scan", "批量扫描", "Imbas berkelompok", "தொகுப்பு ஸ்கேன்"),
