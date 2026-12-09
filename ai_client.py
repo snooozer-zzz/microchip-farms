@@ -106,8 +106,11 @@ def _gemini(prompt: str, image: tuple[str, str] | None) -> str:
     return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
 
 
-def ask_ai(prompt: str, image: tuple[str, str] | None = None) -> AIResult:
+def ask_ai(prompt: str, image: tuple[str, str] | None = None,
+           language: str = "English") -> AIResult:
     """Try Groq; if it errors or times out, try Gemini."""
+    if language and language != "English":
+        prompt += f"\n\nWrite all text meant for the farmer in {language}."
     errors = []
     for name, fn in (("groq", _groq), ("gemini", _gemini)):
         try:
@@ -146,44 +149,111 @@ PLANT_PROMPT = """Look at this plant photo and respond with ONLY a JSON object:
     "watering": "", "sunlight": "", "soil_and_fertilizer": "",
     "pruning": "", "pest_and_disease_watch": "", "harvest_or_seasonal_notes": ""
   },
+  "fun_fact": "one short, interesting fact about this plant",
+  "companion_plants": [{"name": "", "benefit": "why it grows well next to this plant"}],
+  "avoid_planting_with": ["plants that should not be grown next to it"],
   "when_to_get_expert_help": ""
 }
-Use the plant species in the care routine. If the photo is unclear or not a plant, set plant_found false and explain in "problems"."""
+Use the plant species in the care routine. Give 3-5 companion plants. If the photo is unclear or not a plant, set plant_found false and explain in "problems"."""
+
+JSON_LANGUAGE_RULE = (
+    "\nKeep the JSON keys and the fixed values (true/false, health_status, severity) in "
+    "English. Write every other text value in {language}. Give scientific_name in Latin."
+)
 
 
-def analyze_plant(image_bytes: bytes, crop_hint: str = "") -> tuple[dict, AIResult]:
+def analyze_plant(image_bytes: bytes, crop_hint: str = "",
+                  language: str = "English") -> tuple[dict, AIResult]:
     prompt = PLANT_PROMPT
     if crop_hint:
         prompt += f"\nThe farmer says this may be: {crop_hint}. Verify; do not just trust it."
+    if language != "English":
+        prompt += JSON_LANGUAGE_RULE.format(language=language)
     result = ask_ai(prompt, prepare_image(image_bytes))
     return parse_json(result.text), result
 
 
-def care_routine_for(species: str, region: str = "") -> AIResult:
+def care_routine_for(species: str, region: str = "", language: str = "English") -> AIResult:
     return ask_ai(
         f"Give a practical care routine for {species}"
         + (f" grown near {region}" if region else "")
         + ". Sections: Watering, Sunlight, Soil & fertilizer, Pruning, Common pests/diseases, "
-        "Seasonal tasks. Use short bullet points. These are recommendations for the farmer."
+        "Seasonal tasks, Fun fact (one short interesting fact about the plant), "
+        "Companion plants (3-5 plants that grow well with it, and why), "
+        "Plants to avoid growing nearby. Use short bullet points. "
+        "These are recommendations for the farmer.",
+        language=language,
     )
 
 
-def weather_advice(crop: str, location: str, warnings: list[str], forecast_summary: str) -> AIResult:
+HEIGHT_REFERENCES = {
+    "ruler": "A ruler or measuring stick with centimetre marks stands next to the plant. "
+             "Read the height from its marks.",
+    "object": "An object {size} cm tall stands next to the plant. Use it for scale.",
+    "none": "There is no reference object. Use clues such as leaf size, pot size or nearby "
+            "objects. The estimate will be rough, so keep confidence at 40 or lower.",
+}
+
+HEIGHT_PROMPT = """Estimate the height of the main plant in this photo, from the soil surface to its highest point.
+{reference}
+{species}
+Respond with ONLY a JSON object:
+{{"plant_visible": true/false, "height_cm": number or null, "confidence": 0-100,
+  "method": "one or two sentences on how you estimated the height"}}"""
+
+
+def estimate_height(image_bytes: bytes, species: str = "", reference: str = "none",
+                    reference_size_cm: float | None = None,
+                    language: str = "English") -> tuple[dict, AIResult]:
+    prompt = HEIGHT_PROMPT.format(
+        reference=HEIGHT_REFERENCES[reference].format(size=reference_size_cm),
+        species=f"The plant is: {species}." if species else "",
+    )
+    if language != "English":
+        prompt += (f"\nKeep JSON keys and true/false in English. Write \"method\" in {language}.")
+    result = ask_ai(prompt, prepare_image(image_bytes))
+    data = parse_json(result.text)
+    try:
+        data["height_cm"] = float(data["height_cm"]) if data.get("height_cm") is not None else None
+    except (TypeError, ValueError):
+        data["height_cm"] = None
+    return data, result
+
+
+def growth_assessment(species: str, location: str, records: list[dict],
+                      language: str = "English") -> AIResult:
+    lines = "\n".join(
+        f"{r['measured_on']}: {r['height_cm']:.1f} cm ({'estimated from photo' if r['method'] == 'photo' else 'measured by hand'})"
+        for r in records)
+    return ask_ai(
+        f"Plant: {species or 'unknown species'}. Farm location: {location or 'unknown'}.\n"
+        f"Height records:\n{lines}\n\n"
+        "Compare this growth with what is typical for this species at this stage. Say whether "
+        "growth looks normal, slow or fast, give likely reasons, and recommend what the farmer "
+        "could check or do. Note that photo estimates are approximate. Short bullet points.",
+        language=language,
+    )
+
+
+def weather_advice(crop: str, location: str, warnings: list[str], forecast_summary: str,
+                   language: str = "English") -> AIResult:
     return ask_ai(
         f"Farm location: {location}. Crop: {crop or 'mixed crops'}.\n"
         f"Weather warnings detected: {warnings or 'none'}.\n"
         f"Forecast:\n{forecast_summary}\n\n"
         "Recommend what the farmer should consider doing over the next 7 days "
-        "(protection, irrigation, spraying, harvest timing). Bullet points, most urgent first."
+        "(protection, irrigation, spraying, harvest timing). Bullet points, most urgent first.",
+        language=language,
     )
 
 
-def sensor_advice(crop: str, readings_summary: str) -> AIResult:
+def sensor_advice(crop: str, readings_summary: str, language: str = "English") -> AIResult:
     return ask_ai(
         f"Crop: {crop or 'mixed crops'}.\n"
         f"Latest soil and water sensor readings (with status vs. target range):\n{readings_summary}\n\n"
         "Recommend what the farmer should do about any out-of-range values "
         "(fertilizer type, irrigation changes, water treatment). Suggest amounts only as rough "
         "guidance and tell the farmer to confirm with a soil test or local agronomist. "
-        "Bullet points grouped by zone, most urgent first."
+        "Bullet points grouped by zone, most urgent first.",
+        language=language,
     )
