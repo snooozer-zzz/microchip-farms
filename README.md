@@ -10,6 +10,8 @@ Languages: English, 中文, Bahasa Melayu, தமிழ் (pick one at the top 
 
 First time? Follow the step-by-step guide in [SETUP.md](SETUP.md).
 
+To put the app online for phones (with a password), follow [DEPLOY.md](DEPLOY.md).
+
 
 ```bash
 python -m venv .venv
@@ -38,8 +40,9 @@ API keys:
 
 ## Where data is saved
 
-Growth records and identification feedback are stored on your computer in `data/`
-(`data/farm.db` plus photos). This folder is not uploaded to GitHub. Delete it to start fresh.
+Growth records and identification feedback (including photos) are stored in an online
+database when `DATABASE_URL` is set (see DEPLOY.md). Otherwise they are stored on your
+computer in `data/farm.db`, which is not uploaded to GitHub. Delete it to start fresh.
 
 ## If the AI says "404" or "model not found"
 
@@ -61,7 +64,7 @@ and offers to save them into `.env`. Then restart the app.
   `python check_translations.py` to find missing text.
 - `plant_photos.py`: example photos from iNaturalist, with Wikipedia as backup (no key needed).
 - `tts.py`: read-aloud using Google Text-to-Speech (gTTS, needs internet).
-- `storage.py`: saves growth records and feedback in `data/`.
+- `storage.py`: saves growth records and feedback in the online database or in `data/`.
 - `weather.py`: 7-day forecast from Open-Meteo (free, no key) and warning rules for
   frost, heat, heavy rain, strong wind and dry spells. Thresholds are at the top of the file.
 - `sensors.py`: simulated sensors for 3 zones (moisture, N, P, K, soil pH, water pH,

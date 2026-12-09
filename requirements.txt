@@ -4,3 +4,4 @@ python-dotenv>=1.0
 pandas>=2.0
 pillow>=10.0
 gTTS>=2.5
+psycopg[binary]>=3.1

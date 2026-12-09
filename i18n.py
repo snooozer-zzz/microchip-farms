@@ -56,6 +56,28 @@ STRINGS: dict[str, tuple[str, str, str, str]] = {
                          "Jawapan ini tidak dapat diterjemah, jadi ia ditunjukkan seperti yang ditulis oleh AI.",
                          "இந்தப் பதிலை மொழிபெயர்க்க முடியவில்லை, எனவே AI எழுதியபடியே காட்டப்படுகிறது."),
 
+    "password": ("Password", "密码", "Kata laluan", "கடவுச்சொல்"),
+    "log_in": ("Log in", "登录", "Log masuk", "உள்நுழை"),
+    "log_out": ("Log out", "退出登录", "Log keluar", "வெளியேறு"),
+    "wrong_password": ("Wrong password. Try again.", "密码错误，请重试。",
+                       "Kata laluan salah. Cuba lagi.", "தவறான கடவுச்சொல். மீண்டும் முயற்சிக்கவும்."),
+    "no_online_db": ("No online database is set up, so growth records and feedback will be lost "
+                     "when the app restarts. Add DATABASE_URL to the app's secrets.",
+                     "尚未设置在线数据库，应用重启后生长记录和反馈将会丢失。请在应用密钥中添加 DATABASE_URL。",
+                     "Tiada pangkalan data dalam talian, jadi rekod pertumbuhan dan maklum balas akan "
+                     "hilang apabila aplikasi dimulakan semula. Tambah DATABASE_URL dalam rahsia aplikasi.",
+                     "ஆன்லைன் தரவுத்தளம் அமைக்கப்படவில்லை, எனவே பயன்பாடு மறுதொடக்கம் செய்யும்போது "
+                     "வளர்ச்சிப் பதிவுகளும் கருத்துகளும் இழக்கப்படும். பயன்பாட்டின் ரகசியங்களில் "
+                     "DATABASE_URL ஐச் சேர்க்கவும்."),
+    "phone_tip": ("On a phone: tap » at the top left for language and farm location. Choose "
+                  "\"Upload photo\" to use the back camera.",
+                  "手机用户：点击左上角的 » 可设置语言和农场位置。选择“上传照片”可使用后置摄像头。",
+                  "Di telefon: ketik » di kiri atas untuk bahasa dan lokasi ladang. Pilih \"Muat naik "
+                  "foto\" untuk menggunakan kamera belakang.",
+                  "தொலைபேசியில்: மொழி மற்றும் பண்ணை இருப்பிடத்திற்கு மேல் இடதுபுறம் உள்ள » ஐத் "
+                  "தட்டவும். பின்புறக் கேமராவைப் பயன்படுத்த \"புகைப்படத்தைப் பதிவேற்று\" என்பதைத் "
+                  "தேர்ந்தெடுக்கவும்."),
+
     # --- Tabs ---
     "tab_scan": ("Scan plant", "扫描植物", "Imbas tanaman", "தாவர ஸ்கேன்"),
     "tab_batch": ("Batch scan", "批量扫描", "Imbas berkelompok", "தொகுப்பு ஸ்கேன்"),

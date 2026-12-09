@@ -2,7 +2,9 @@
 
 The app only RECOMMENDS. The farmer decides and carries out every action.
 """
+import hmac
 import os
+import time
 import uuid
 from datetime import date
 
@@ -201,6 +203,32 @@ def scan_speech_text(data: dict) -> str:
     return "\n".join(parts)
 
 
+# ---------- Password ----------
+APP_PASSWORD = os.getenv("APP_PASSWORD", "")
+
+
+def require_password() -> None:
+    """Show a login screen if APP_PASSWORD is set. Without it (local use) the app is open."""
+    global LANG
+    if not APP_PASSWORD or st.session_state.get("authenticated"):
+        return
+    LANG = st.selectbox("🌐 Language / 语言 / Bahasa / மொழி", list(i18n.LANGUAGES),
+                        format_func=i18n.LANGUAGES.get, key="login_lang")
+    st.title("🌱 " + t("app_title"))
+    with st.form("login"):
+        password = st.text_input(t("password"), type="password")
+        if st.form_submit_button(t("log_in"), type="primary"):
+            if hmac.compare_digest(password.encode(), APP_PASSWORD.encode()):
+                st.session_state.authenticated = True
+                st.session_state.lang = LANG  # keep the chosen language after login
+                st.rerun()
+            time.sleep(1)  # slow down password guessing
+            st.error(t("wrong_password"))
+    st.stop()
+
+
+require_password()
+
 # ---------- Sidebar ----------
 with st.sidebar:
     LANG = st.selectbox("🌐 Language / 语言 / Bahasa / மொழி", list(i18n.LANGUAGES),
@@ -216,6 +244,11 @@ with st.sidebar:
     if not HAS_AI:
         st.warning(t("no_key_found") + " " + t("no_key_help"))
     st.info(t("disclaimer"))
+    if APP_PASSWORD and not storage.is_online_database():
+        st.warning(t("no_online_db"))
+    if APP_PASSWORD and st.button(t("log_out")):
+        st.session_state.clear()
+        st.rerun()
 
 if "sim" not in st.session_state:
     st.session_state.sim = sensors.SensorSimulator()
@@ -341,6 +374,7 @@ def render_scan(scan: dict) -> None:
 
 with tab_scan:
     st.subheader(t("scan_title"))
+    st.caption("📱 " + t("phone_tip"))
     photo = photo_picker("scan", t("take_photo"), t("upload_photo"))
 
     if photo and st.button(t("analyze_plant"), type="primary", disabled=not HAS_AI,
@@ -616,12 +650,12 @@ with tab_growth:
                 t("col_note"): df["note"],
             }), hide_index=True, use_container_width=True)
 
-            with_photos = [r for r in records if r["photo_file"]]
+            with_photos = [r for r in records if r["photo"]]
             if with_photos:
                 with st.expander(t("growth_photos", n=len(with_photos))):
                     cols = st.columns(4)
                     for i, r in enumerate(with_photos):
-                        cols[i % 4].image(r["photo_file"], use_container_width=True,
+                        cols[i % 4].image(r["photo"], use_container_width=True,
                                           caption=f"{r['measured_on']} · {r['height_cm']:.1f} cm")
 
             if st.button("🤖 " + t("assess_growth"), disabled=not HAS_AI, help=no_key_help(),
