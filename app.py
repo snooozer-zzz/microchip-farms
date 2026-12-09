@@ -113,12 +113,28 @@ with tab_batch:
     st.caption("Upload a batch of plant photos. Each one is identified and checked for "
                "health, then summarized in a table you can download.")
 
-    photos = st.file_uploader(
-        "Upload plant photos", type=["jpg", "jpeg", "png", "webp"],
-        accept_multiple_files=True, key="batch_photos")
+    IMAGE_TYPES = ["jpg", "jpeg", "png", "webp"]
+    mode = st.radio("Add photos by", ["Folder", "Individual files"], horizontal=True,
+                    key="batch_mode")
+    if mode == "Folder":
+        picked = st.file_uploader(
+            "Choose a folder of plant photos", type=IMAGE_TYPES,
+            accept_multiple_files="directory", key="batch_folder",
+            help="Select one folder. Every photo inside it is included.")
+    else:
+        picked = st.file_uploader(
+            "Upload plant photos", type=IMAGE_TYPES,
+            accept_multiple_files=True, key="batch_photos")
+
+    # Folders can contain other files (notes, thumbnails, etc.), so keep images only.
+    photos = [p for p in (picked or []) if p.name.lower().endswith(tuple("." + t for t in IMAGE_TYPES))]
+    skipped = len(picked or []) - len(photos)
 
     if photos:
-        st.write(f"{len(photos)} photo(s) ready.")
+        st.write(f"{len(photos)} photo(s) ready."
+                 + (f" Skipped {skipped} non-image file(s)." if skipped else ""))
+    elif picked:
+        st.warning("No photos (jpg, png, webp) found in that selection.")
 
     HEALTH_ICON = {"healthy": "🟢", "stressed": "🟡", "sick": "🔴", "unclear": "⚪"}
 
