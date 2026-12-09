@@ -57,6 +57,22 @@ def bad_answer(exc: Exception) -> None:
     st.caption(f"{type(exc).__name__}: {exc}")
 
 
+_db_error_shown = False
+
+
+def db(fn, *args, default=None, **kwargs):
+    """Call a storage function. If the database is down, explain why instead of crashing."""
+    global _db_error_shown
+    try:
+        return fn(*args, **kwargs)
+    except storage.StorageUnavailable as exc:
+        if not _db_error_shown:
+            st.error(t("db_error"))
+            st.caption(t("db_reason_" + exc.reason))
+            _db_error_shown = True
+        return default
+
+
 def health_label(status: str) -> str:
     key = f"health_{status}"
     return f"{HEALTH_ICON.get(status, '⚪')} {t(key) if i18n.has(key) else status}"
@@ -204,7 +220,8 @@ def scan_speech_text(data: dict) -> str:
 
 
 # ---------- Password ----------
-APP_PASSWORD = os.getenv("APP_PASSWORD", "")
+# Spaces around the password are ignored: phone keyboards often add one after a word.
+APP_PASSWORD = os.getenv("APP_PASSWORD", "").strip()
 
 
 def require_password() -> None:
@@ -218,7 +235,7 @@ def require_password() -> None:
     with st.form("login"):
         password = st.text_input(t("password"), type="password")
         if st.form_submit_button(t("log_in"), type="primary"):
-            if hmac.compare_digest(password.encode(), APP_PASSWORD.encode()):
+            if hmac.compare_digest(password.strip().encode(), APP_PASSWORD.encode()):
                 st.session_state.authenticated = True
                 st.session_state.lang = LANG  # keep the chosen language after login
                 st.rerun()
@@ -270,11 +287,13 @@ def render_feedback(scan: dict) -> None:
         return
 
     def save(correct: bool, answer: str = "") -> None:
-        storage.save_feedback(
+        saved = db(storage.save_feedback,
             correct=correct, ai_common_name=data.get("common_name", ""),
             ai_scientific_name=data.get("scientific_name", ""),
             ai_confidence=data.get("identification_confidence"), provider=res.provider,
             farmer_answer=answer, photo_bytes=scan["photo"])
+        if saved is None:
+            return
         done[sid] = answer
         if answer:
             st.session_state.care_species = answer  # pre-fill the Care routines tab
@@ -394,7 +413,7 @@ with tab_scan:
         render_scan(st.session_state.scan)
 
     with st.expander(t("fb_history")):
-        correct, total = storage.feedback_stats()
+        correct, total = db(storage.feedback_stats, default=(0, 0))
         if not total:
             st.caption(t("fb_none"))
         else:
@@ -405,7 +424,7 @@ with tab_scan:
                 t("col_ai_said"): f["ai_common_name"],
                 t("col_correct"): "✅" if f["correct"] else "❌",
                 t("col_farmer_said"): f["farmer_answer"],
-            } for f in storage.list_feedback()]), hide_index=True, use_container_width=True)
+            } for f in db(storage.list_feedback, default=[])]), hide_index=True, use_container_width=True)
 
 # ---------- Batch scan ----------
 with tab_batch:
@@ -527,7 +546,9 @@ with tab_growth:
     if st.session_state.pop("growth_saved", False):
         st.success("✅ " + t("saved"))
 
-    plants = storage.list_plants()
+    plants = db(storage.list_plants, default=None)
+    db_down = plants is None
+    plants = plants or []
     with st.expander("➕ " + t("add_plant"), expanded=not plants):
         with st.form("add_plant_form", clear_on_submit=True):
             prev = st.session_state.get("scan")
@@ -540,12 +561,14 @@ with tab_growth:
                     st.error(t("name_required"))
                 else:
                     try:
-                        storage.add_plant(new_name, new_species)
-                        st.rerun()
+                        if db(storage.add_plant, new_name, new_species) is not None:
+                            st.rerun()
                     except ValueError:
                         st.error(t("plant_exists"))
 
-    if not plants:
+    if db_down:
+        pass  # the database error is already shown above
+    elif not plants:
         st.info(t("no_plants"))
     else:
         by_id = {p["id"]: p for p in plants}
@@ -569,9 +592,9 @@ with tab_growth:
                 if height <= 0:
                     st.error(t("height_positive"))
                 else:
-                    storage.add_measurement(pid, when, height, "manual", note=note)
-                    st.session_state.growth_saved = True
-                    st.rerun()
+                    if db(storage.add_measurement, pid, when, height, "manual", note=note):
+                        st.session_state.growth_saved = True
+                        st.rerun()
         else:
             gphoto = photo_picker("growth", t("take_growth_photo"), t("upload_growth_photo"))
             ref = st.selectbox(t("reference_object"), ["ruler", "object", "none"],
@@ -613,16 +636,16 @@ with tab_growth:
                     if final <= 0:
                         st.error(t("height_positive"))
                     else:
-                        storage.add_measurement(pid, when, final, "photo",
-                                                photo_bytes=est_state["photo"], note=note,
-                                                ai_estimate_cm=ai_height)
-                        del st.session_state.height_est
-                        st.session_state.growth_saved = True
-                        st.rerun()
+                        if db(storage.add_measurement, pid, when, final, "photo",
+                              photo_bytes=est_state["photo"], note=note,
+                              ai_estimate_cm=ai_height):
+                            del st.session_state.height_est
+                            st.session_state.growth_saved = True
+                            st.rerun()
 
         # --- History ---
         st.markdown(f"#### {t('growth_history', name=plant['name'])}")
-        records = storage.list_measurements(pid)
+        records = db(storage.list_measurements, pid, default=[])
         if not records:
             st.info(t("no_measurements"))
         else:
@@ -678,13 +701,13 @@ with tab_growth:
                 mid = st.selectbox(t("choose_measurement"), list(labels),
                                    format_func=labels.get, key="delete_measurement")
                 if st.button(t("delete_measurement"), key="delete_measurement_btn"):
-                    storage.delete_measurement(mid)
+                    db(storage.delete_measurement, mid)
                     st.rerun()
                 st.divider()
             sure = st.checkbox(t("confirm_delete_plant", name=plant["name"]),
                                key=f"confirm_delete_{pid}")
             if st.button(t("delete_plant"), disabled=not sure, key="delete_plant_btn"):
-                storage.delete_plant(pid)
+                db(storage.delete_plant, pid)
                 st.session_state.pop("growth_plant", None)
                 st.rerun()
 

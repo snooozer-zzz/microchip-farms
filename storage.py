@@ -9,6 +9,7 @@ Photos are stored inside the database, so nothing depends on local files.
 import io
 import os
 import sqlite3
+import time
 from datetime import date, datetime
 from pathlib import Path
 
@@ -87,6 +88,45 @@ ALTER TABLE id_feedback ENABLE ROW LEVEL SECURITY;
 """
 
 _ready = False
+RETRY_SECONDS = 60
+_down = {"until": 0.0, "reason": ""}
+
+
+class StorageUnavailable(Exception):
+    """The online database cannot be reached. `reason` says why, without secrets."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _check_url(url: str) -> str | None:
+    """Spot common mistakes in DATABASE_URL before connecting."""
+    if "[" in url or "]" in url:
+        return "brackets"
+    if ".supabase.co" in url and "pooler.supabase.com" not in url:
+        return "direct"
+    if not url.startswith(("postgresql://", "postgres://")):
+        return "format"
+    return None
+
+
+def _classify(message: str) -> str:
+    m = message.lower()
+    if "password authentication failed" in m:
+        return "password"
+    if "tenant or user not found" in m:
+        return "user"
+    if any(x in m for x in ("could not translate host", "name or service not known",
+                            "nodename nor servname", "getaddrinfo")):
+        return "host"
+    if "network is unreachable" in m or "cannot assign requested address" in m:
+        return "direct"
+    if "timeout" in m or "timed out" in m:
+        return "timeout"
+    if "invalid dsn" in m or "invalid connection option" in m or "invalid integer value" in m:
+        return "format"
+    return "other"
 
 
 def _database_url() -> str:
@@ -104,11 +144,26 @@ class _DB:
         url = _database_url()
         self.postgres = bool(url)
         if self.postgres:
-            import psycopg
-            from psycopg.rows import dict_row
+            # After a failure, wait a minute before trying again so pages stay fast.
+            if time.time() < _down["until"]:
+                raise StorageUnavailable(_down["reason"])
+            reason = _check_url(url)
+            if not reason:
+                try:
+                    import psycopg
+                    from psycopg.rows import dict_row
 
-            self.con = psycopg.connect(url, row_factory=dict_row, prepare_threshold=None,
-                                       connect_timeout=10)
+                    self.con = psycopg.connect(url, row_factory=dict_row,
+                                               prepare_threshold=None, connect_timeout=10)
+                    return
+                except ImportError:
+                    reason = "driver"
+                except Exception as exc:
+                    reason = _classify(str(exc))
+                    print(f"[storage] database connection failed ({reason}): "
+                          f"{type(exc).__name__}")
+            _down.update(until=time.time() + RETRY_SECONDS, reason=reason)
+            raise StorageUnavailable(reason)
         else:
             DATA_DIR.mkdir(exist_ok=True)
             self.con = sqlite3.connect(DB_PATH)

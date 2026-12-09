@@ -24,6 +24,8 @@ DYNAMIC = {
     "health_": ["healthy", "stressed", "sick", "unclear"],
     "warn_": list(weather.WARNING_TEXT_EN),
     "metric_": list(sensors.METRICS),
+    "db_reason_": ["brackets", "direct", "format", "password", "user", "host", "timeout",
+                   "driver", "other"],
     "care_": ["watering", "sunlight", "soil_and_fertilizer", "pruning",
               "pest_and_disease_watch", "harvest_or_seasonal_notes"],
 }
