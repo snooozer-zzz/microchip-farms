@@ -19,6 +19,11 @@ st.set_page_config(page_title="Farm Assistant", page_icon="🌱", layout="wide")
 DISCLAIMER = ("AI suggestions only. You decide what to do. "
               "Confirm serious problems with a local agronomist.")
 
+HAS_GROQ = bool(os.getenv("GROQ_API_KEY"))
+HAS_GEMINI = bool(os.getenv("GEMINI_API_KEY"))
+HAS_AI = HAS_GROQ or HAS_GEMINI
+NO_KEY_HELP = "Add a Groq or Gemini key to your .env file to enable AI features."
+
 
 def show_provider(res: ai.AIResult) -> None:
     st.caption(f"Answered by: {res.provider.capitalize()}" + (f" ({res.notes})" if res.notes else ""))
@@ -36,8 +41,10 @@ with st.sidebar:
     crop = st.text_input("Main crop (optional)", "")
     st.divider()
     st.write("AI keys loaded:")
-    st.write(f"Groq: {'✅' if os.getenv('GROQ_API_KEY') else '❌'}  "
-             f"Gemini: {'✅' if os.getenv('GEMINI_API_KEY') else '❌'}")
+    st.write(f"Groq: {'✅' if HAS_GROQ else '❌'}  "
+             f"Gemini: {'✅' if HAS_GEMINI else '❌'}")
+    if not HAS_AI:
+        st.warning("No AI key found. " + NO_KEY_HELP)
     st.info(DISCLAIMER)
 
 if "sim" not in st.session_state:
@@ -54,7 +61,7 @@ with tab_scan:
     photo = st.camera_input("Take a clear photo of the leaves") if source == "Take photo" \
         else st.file_uploader("Upload a plant photo", type=["jpg", "jpeg", "png", "webp"])
 
-    if photo and st.button("Analyze plant", type="primary"):
+    if photo and st.button("Analyze plant", type="primary", disabled=not HAS_AI, help=None if HAS_AI else NO_KEY_HELP):
         with st.spinner("Analyzing..."):
             try:
                 data, res = ai.analyze_plant(photo.getvalue(), crop)
@@ -99,19 +106,17 @@ with tab_scan:
             if (data.get("diagnosis_confidence") or 0) < 60:
                 st.warning("Low confidence. Take another photo or ask an expert.")
         show_provider(res)
-        st.caption(DISCLAIMER)
 
 # ---------- Care routines ----------
 with tab_care:
     st.subheader("Care routine by plant species")
     species = st.text_input("Plant species", value=crop, placeholder="e.g. tomato, maize, coffee")
-    if st.button("Get care routine") and species.strip():
+    if st.button("Get care routine", disabled=not HAS_AI, help=None if HAS_AI else NO_KEY_HELP) and species.strip():
         with st.spinner("Preparing..."):
             try:
                 res = ai.care_routine_for(species.strip(), location)
                 st.markdown(res.text)
                 show_provider(res)
-                st.caption(DISCLAIMER)
             except ai.AIUnavailable as exc:
                 ai_error(exc)
 
@@ -134,16 +139,36 @@ with tab_weather:
                 st.error("⚠️ " + w)
         else:
             st.success("No weather warnings in the 7-day forecast.")
-        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+
+        df = pd.DataFrame(rows).rename(columns={
+            "date": "Date",
+            "conditions": "Conditions",
+            "min_c": "Low",
+            "max_c": "High",
+            "rain_mm": "Rain",
+            "rain_chance_%": "Rain chance",
+            "wind_kmh": "Wind",
+        })
+        st.dataframe(
+            df, hide_index=True, use_container_width=True,
+            column_config={
+                "Date": st.column_config.TextColumn("Date"),
+                "Low": st.column_config.NumberColumn("Low", format="%.0f °C"),
+                "High": st.column_config.NumberColumn("High", format="%.0f °C"),
+                "Rain": st.column_config.NumberColumn("Rain", format="%.1f mm"),
+                "Rain chance": st.column_config.ProgressColumn(
+                    "Rain chance", format="%d%%", min_value=0, max_value=100),
+                "Wind": st.column_config.NumberColumn("Wind", format="%.0f km/h"),
+            },
+        )
         st.caption(f"Forecast data: Open-Meteo for {geo['name']}.")
 
-        if st.button("Get weather advice"):
+        if st.button("Get weather advice", disabled=not HAS_AI, help=None if HAS_AI else NO_KEY_HELP):
             with st.spinner("Thinking..."):
                 try:
                     res = ai.weather_advice(crop, geo["name"], warnings, weather.summarize(rows))
                     st.markdown(res.text)
                     show_provider(res)
-                    st.caption(DISCLAIMER)
                 except ai.AIUnavailable as exc:
                     ai_error(exc)
     except Exception as exc:
@@ -166,7 +191,16 @@ with tab_sensors:
             v = row[m]
             s = sensors.status_of(m, v)
             icon = {"ok": "🟢", "low": "🔻", "high": "🔺"}[s]
-            cols[i % 4].metric(f"{icon} {label}", f"{v:.2f} {unit}", help=f"Target {low}-{high} {unit}")
+            # Show how far the reading sits outside its target band, colored red.
+            if s == "low":
+                delta, delta_color = f"{v - low:.2f} {unit} below target", "inverse"
+            elif s == "high":
+                delta, delta_color = f"{v - high:+.2f} {unit} above target", "normal"
+            else:
+                delta, delta_color = None, "off"
+            cols[i % 4].metric(f"{icon} {label}", f"{v:.2f} {unit}",
+                               delta=delta, delta_color=delta_color,
+                               help=f"Target {low}-{high} {unit}")
             if s != "ok":
                 out_of_range.append(f"{zone}: {label} is {s} ({v:.2f}{unit}, target {low}-{high})")
 
@@ -181,12 +215,15 @@ with tab_sensors:
     chart = hist.pivot_table(index="time", columns="zone", values=metric)
     st.line_chart(chart)
 
-    if st.button("Get sensor advice"):
+    if st.button("Get sensor advice", disabled=not HAS_AI, help=None if HAS_AI else NO_KEY_HELP):
         with st.spinner("Thinking..."):
             try:
                 res = ai.sensor_advice(crop, sim.summary_for_ai())
                 st.markdown(res.text)
                 show_provider(res)
-                st.caption(DISCLAIMER)
             except ai.AIUnavailable as exc:
                 ai_error(exc)
+
+# ---------- Footer ----------
+st.divider()
+st.caption(DISCLAIMER)
