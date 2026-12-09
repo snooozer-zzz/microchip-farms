@@ -57,20 +57,24 @@ def bad_answer(exc: Exception) -> None:
     st.caption(f"{type(exc).__name__}: {exc}")
 
 
-_db_error_shown = False
+DB_PROBLEM: str | None = None  # reason the database failed during this page load
 
 
 def db(fn, *args, default=None, **kwargs):
-    """Call a storage function. If the database is down, explain why instead of crashing."""
-    global _db_error_shown
+    """Call a storage function. If the database is down, return `default` instead of crashing."""
+    global DB_PROBLEM
     try:
         return fn(*args, **kwargs)
     except storage.StorageUnavailable as exc:
-        if not _db_error_shown:
-            st.error(t("db_error"))
-            st.caption(t("db_reason_" + exc.reason))
-            _db_error_shown = True
+        DB_PROBLEM = exc.reason
         return default
+
+
+def show_db_problem() -> None:
+    """Explain a database failure. Call it where the farmer would notice missing data."""
+    if DB_PROBLEM:
+        st.error("⚠️ " + t("db_error"))
+        st.caption(t("db_reason_" + DB_PROBLEM))
 
 
 def health_label(status: str) -> str:
@@ -293,6 +297,7 @@ def render_feedback(scan: dict) -> None:
             ai_confidence=data.get("identification_confidence"), provider=res.provider,
             farmer_answer=answer, photo_bytes=scan["photo"])
         if saved is None:
+            show_db_problem()
             return
         done[sid] = answer
         if answer:
@@ -414,6 +419,7 @@ with tab_scan:
 
     with st.expander(t("fb_history")):
         correct, total = db(storage.feedback_stats, default=(0, 0))
+        show_db_problem()
         if not total:
             st.caption(t("fb_none"))
         else:
@@ -542,29 +548,32 @@ with tab_batch:
 # ---------- Growth tracker ----------
 with tab_growth:
     st.subheader(t("growth_title"))
-    st.caption(t("growth_caption"))
+    st.caption(t("growth_caption_online") if storage.is_online_database() else t("growth_caption"))
     if st.session_state.pop("growth_saved", False):
         st.success("✅ " + t("saved"))
 
     plants = db(storage.list_plants, default=None)
     db_down = plants is None
     plants = plants or []
-    with st.expander("➕ " + t("add_plant"), expanded=not plants):
-        with st.form("add_plant_form", clear_on_submit=True):
-            prev = st.session_state.get("scan")
-            last_scan = prev["versions"][prev["lang"]] if prev else {}
-            new_name = st.text_input(t("plant_name"), placeholder=t("plant_name_ph"))
-            new_species = st.text_input(t("plant_species"),
-                                        value=last_scan.get("common_name", "") or crop)
-            if st.form_submit_button(t("add_plant_btn")):
-                if not new_name.strip():
-                    st.error(t("name_required"))
-                else:
-                    try:
-                        if db(storage.add_plant, new_name, new_species) is not None:
-                            st.rerun()
-                    except ValueError:
-                        st.error(t("plant_exists"))
+    show_db_problem()
+    if not db_down:
+        with st.expander("➕ " + t("add_plant"), expanded=not plants):
+            with st.form("add_plant_form", clear_on_submit=True):
+                prev = st.session_state.get("scan")
+                last_scan = prev["versions"][prev["lang"]] if prev else {}
+                new_name = st.text_input(t("plant_name"), placeholder=t("plant_name_ph"))
+                new_species = st.text_input(t("plant_species"),
+                                            value=last_scan.get("common_name", "") or crop)
+                if st.form_submit_button(t("add_plant_btn")):
+                    if not new_name.strip():
+                        st.error(t("name_required"))
+                    else:
+                        try:
+                            if db(storage.add_plant, new_name, new_species) is not None:
+                                st.rerun()
+                            show_db_problem()
+                        except ValueError:
+                            st.error(t("plant_exists"))
 
     if db_down:
         pass  # the database error is already shown above
@@ -595,6 +604,7 @@ with tab_growth:
                     if db(storage.add_measurement, pid, when, height, "manual", note=note):
                         st.session_state.growth_saved = True
                         st.rerun()
+                    show_db_problem()
         else:
             gphoto = photo_picker("growth", t("take_growth_photo"), t("upload_growth_photo"))
             ref = st.selectbox(t("reference_object"), ["ruler", "object", "none"],
@@ -642,6 +652,7 @@ with tab_growth:
                             del st.session_state.height_est
                             st.session_state.growth_saved = True
                             st.rerun()
+                        show_db_problem()
 
         # --- History ---
         st.markdown(f"#### {t('growth_history', name=plant['name'])}")

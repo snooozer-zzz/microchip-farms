@@ -379,6 +379,16 @@ STRINGS: dict[str, tuple[str, str, str, str]] = {
                        "dianggarkan oleh AI. Rekod disimpan dalam komputer ini.",
                        "தாவர உயரத்தை நீங்களே அளந்து அல்லது AI மதிப்பிட புகைப்படம் எடுத்துப் பதிவு "
                        "செய்யுங்கள். பதிவுகள் இந்தக் கணினியில் சேமிக்கப்படும்."),
+    "growth_caption_online": ("Record plant height by measuring it yourself or by taking a photo "
+                              "for the AI to estimate. Records are saved in the online database "
+                              "and shared by everyone who uses this app.",
+                              "您可以亲自测量植物高度，或拍照让 AI 估算。记录保存在在线数据库中，所有使用本应用的人都能看到。",
+                              "Rekod ketinggian tanaman dengan mengukur sendiri atau mengambil foto "
+                              "untuk dianggarkan oleh AI. Rekod disimpan dalam pangkalan data dalam "
+                              "talian dan dikongsi oleh semua pengguna aplikasi ini.",
+                              "தாவர உயரத்தை நீங்களே அளந்து அல்லது AI மதிப்பிட புகைப்படம் எடுத்துப் "
+                              "பதிவு செய்யுங்கள். பதிவுகள் ஆன்லைன் தரவுத்தளத்தில் சேமிக்கப்பட்டு, இந்தப் "
+                              "பயன்பாட்டைப் பயன்படுத்தும் அனைவருடனும் பகிரப்படும்."),
     "add_plant": ("Add a plant to track", "添加要记录的植物", "Tambah tanaman untuk dijejak",
                   "கண்காணிக்க ஒரு தாவரத்தைச் சேர்க்கவும்"),
     "plant_name": ("Name for this plant or bed", "植物或苗床名称", "Nama untuk tanaman atau batas ini",
