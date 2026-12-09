@@ -4,6 +4,7 @@ To add a language: add its code to LANGUAGES and AI_LANGUAGE, add one more
 column to every entry in STRINGS and WEATHER, and add a voice code in tts.py.
 Run `python check_translations.py` afterwards to find anything missing.
 """
+import re
 
 LANGUAGES = {"en": "English", "zh": "中文", "ms": "Bahasa Melayu", "ta": "தமிழ்"}
 AI_LANGUAGE = {"en": "English", "zh": "Simplified Chinese", "ms": "Malay", "ta": "Tamil"}
@@ -48,6 +49,12 @@ STRINGS: dict[str, tuple[str, str, str, str]] = {
     "src_camera": ("Take photo", "拍照", "Ambil foto", "புகைப்படம் எடு"),
     "src_upload": ("Upload photo", "上传照片", "Muat naik foto", "புகைப்படத்தைப் பதிவேற்று"),
     "col_date": ("Date", "日期", "Tarikh", "தேதி"),
+
+    "translating": ("Translating...", "正在翻译...", "Sedang menterjemah...", "மொழிபெயர்க்கிறது..."),
+    "translate_failed": ("Could not translate this answer, so it is shown as the AI wrote it.",
+                         "无法翻译此回答，以下为 AI 的原文。",
+                         "Jawapan ini tidak dapat diterjemah, jadi ia ditunjukkan seperti yang ditulis oleh AI.",
+                         "இந்தப் பதிலை மொழிபெயர்க்க முடியவில்லை, எனவே AI எழுதியபடியே காட்டப்படுகிறது."),
 
     # --- Tabs ---
     "tab_scan": ("Scan plant", "扫描植物", "Imbas tanaman", "தாவர ஸ்கேன்"),
@@ -150,6 +157,23 @@ STRINGS: dict[str, tuple[str, str, str, str]] = {
                          "துணைத் தாவரங்கள் (ஒன்றாக நன்கு வளரும்)"),
     "avoid_planting": ("Avoid planting nearby", "避免在附近种植", "Elakkan menanam berdekatan",
                        "அருகில் நடுவதைத் தவிர்க்கவும்"),
+    "weather_aware": ("Advice for the upcoming weather in {place}", "针对{place}未来天气的建议",
+                      "Nasihat untuk cuaca akan datang di {place}",
+                      "{place} இல் வரவிருக்கும் வானிலைக்கான ஆலோசனை"),
+    "weather_checked": ("This advice takes the 7-day forecast for {place} into account.",
+                        "以上建议已考虑{place}未来 7 天的天气预报。",
+                        "Nasihat ini mengambil kira ramalan cuaca 7 hari untuk {place}.",
+                        "இந்த ஆலோசனை {place} க்கான 7 நாள் வானிலை முன்னறிவிப்பைக் கருத்தில் கொள்கிறது."),
+    "no_weather_for_scan": ("The weather forecast could not be loaded, so this advice does not "
+                            "consider upcoming weather. Check the farm location in the sidebar.",
+                            "无法加载天气预报，因此以上建议未考虑未来天气。请检查侧边栏中的农场位置。",
+                            "Ramalan cuaca tidak dapat dimuatkan, jadi nasihat ini tidak mengambil kira "
+                            "cuaca akan datang. Semak lokasi ladang di bar sisi.",
+                            "வானிலை முன்னறிவிப்பை ஏற்ற முடியவில்லை, எனவே இந்த ஆலோசனை வரவிருக்கும் "
+                            "வானிலையைக் கருத்தில் கொள்ளவில்லை. பக்கப்பட்டியில் பண்ணை இருப்பிடத்தைச் "
+                            "சரிபார்க்கவும்."),
+    "checking_weather": ("Checking the weather forecast...", "正在查看天气预报...",
+                         "Menyemak ramalan cuaca...", "வானிலை முன்னறிவிப்பைச் சரிபார்க்கிறது..."),
     "expert_help": ("When to get expert help:", "何时寻求专家帮助：",
                     "Bila perlu mendapatkan bantuan pakar:", "நிபுணர் உதவி எப்போது தேவை:"),
     "low_confidence": ("Low confidence. Take another photo or ask an expert.",
@@ -495,3 +519,20 @@ def weather_condition(lang: str, english: str) -> str:
     if lang == "en" or english not in WEATHER:
         return english
     return WEATHER[english][_ORDER.index(lang) - 1]
+
+
+_EN_WORDS = {"the", "and", "with", "water", "soil", "leaves", "plant", "plants", "for", "to",
+             "of", "is", "are", "when", "every", "if", "it", "your", "this", "or", "in"}
+_MS_WORDS = {"dan", "yang", "untuk", "dengan", "air", "tanah", "daun", "tanaman", "setiap",
+             "jika", "pada", "ini", "anda", "atau", "di", "ke", "tidak", "boleh", "supaya"}
+
+
+def looks_untranslated(text: str, lang: str) -> bool:
+    """Rough check that AI text is still in English when another language was chosen."""
+    if lang == "en" or not text.strip():
+        return False
+    if lang in ("zh", "ta"):
+        letters = [c for c in text if c.isalpha()]
+        return bool(letters) and sum(c.isascii() for c in letters) / len(letters) > 0.6
+    words = re.findall(r"[a-z]+", text.lower())
+    return sum(w in _EN_WORDS for w in words) > sum(w in _MS_WORDS for w in words)

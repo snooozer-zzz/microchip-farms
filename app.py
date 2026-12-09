@@ -78,6 +78,82 @@ def cached_reference_photo(scientific: str, common: str) -> dict | None:
     return plant_photos.reference_photo(scientific, common)
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def cached_weather(place: str) -> tuple[dict, dict]:
+    geo = weather.geocode(place)
+    return geo, weather.get_forecast(geo["lat"], geo["lon"])
+
+
+def weather_context(place: str) -> tuple[str, str | None]:
+    """Forecast summary for AI prompts, and the place name. ("", None) if unavailable."""
+    try:
+        geo, data = cached_weather(place)
+        rows = weather.daily_rows(data)
+        warnings = weather.find_warnings(rows)
+        return (f"Location: {geo['name']}\n{weather.summarize(rows)}\n"
+                f"Warnings: {'; '.join(warnings) or 'none'}", geo["name"])
+    except Exception:
+        return "", None
+
+
+def scan_text(data: dict) -> str:
+    """All farmer-facing text of a scan result, for the language check."""
+    parts = [str(x) for k in ("problems", "immediate_actions", "weather_advice")
+             for x in (data.get(k) or [])]
+    parts += [str(v) for v in (data.get("care_routine") or {}).values()]
+    parts.append(str(data.get("fun_fact", "")))
+    return " ".join(parts)
+
+
+def scan_in_language(scan: dict) -> dict:
+    """Scan result in the current language. Translates once per language and keeps it."""
+    versions = scan["versions"]
+    if LANG not in versions:
+        source = versions[scan["lang"]]
+        try:
+            with st.spinner(t("translating")):
+                versions[LANG] = ai.translate_result(source, AI_LANG)
+        except Exception:
+            st.caption(t("translate_failed"))
+            versions[LANG] = source  # do not ask the AI again on every click
+    return versions[LANG]
+
+
+def new_scan(data: dict, res: ai.AIResult, photo: bytes, place: str | None) -> dict:
+    if i18n.looks_untranslated(scan_text(data), LANG):
+        try:
+            with st.spinner(t("translating")):
+                data = ai.translate_result(data, AI_LANG)
+        except Exception:
+            pass  # show what the AI wrote; scan_in_language will not retry for this language
+    return {"id": uuid.uuid4().hex, "lang": LANG, "versions": {LANG: data}, "res": res,
+            "photo": photo, "place": place}
+
+
+def new_text(res: ai.AIResult) -> dict:
+    """Store an AI text answer by language, fixing it if the AI ignored the language."""
+    text = res.text
+    if i18n.looks_untranslated(text, LANG):
+        try:
+            with st.spinner(t("translating")):
+                text = ai.translate_text(text, AI_LANG).text
+        except Exception:
+            pass
+    return {"id": uuid.uuid4().hex, "res": res, "lang": LANG, "texts": {LANG: text}}
+
+
+def text_in_language(store: dict) -> str:
+    texts = store["texts"]
+    if LANG not in texts:
+        try:
+            with st.spinner(t("translating")):
+                texts[LANG] = ai.translate_text(texts[store["lang"]], AI_LANG).text
+        except Exception:
+            st.caption(t("translate_failed"))
+            texts[LANG] = texts[store["lang"]]  # do not ask the AI again on every click
+    return texts[LANG]
+
+
 @st.cache_data(show_spinner=False, max_entries=50)
 def cached_speech(text: str, lang: str) -> bytes:
     return tts.speak(text, lang)
@@ -119,6 +195,8 @@ def scan_speech_text(data: dict) -> str:
             f"{n}, {b}" if b else n for n, b in comps) + ".")
     if data.get("avoid_planting_with"):
         parts.append(t("avoid_planting") + ": " + ", ".join(map(str, data["avoid_planting_with"])) + ".")
+    if data.get("weather_advice"):
+        parts.append(" ".join(map(str, data["weather_advice"])))
     parts.append(t("disclaimer"))
     return "\n".join(parts)
 
@@ -150,7 +228,7 @@ tab_scan, tab_batch, tab_growth, tab_care, tab_weather, tab_sensors = st.tabs([
 
 # ---------- Scan plant ----------
 def render_feedback(scan: dict) -> None:
-    data, res, sid = scan["data"], scan["res"], scan["id"]
+    data, res, sid = scan["versions"][scan["lang"]], scan["res"], scan["id"]
     done: dict = st.session_state.setdefault("fb_done", {})
     st.markdown(f"**{t('fb_question')}**")
     if sid in done:
@@ -182,7 +260,7 @@ def render_feedback(scan: dict) -> None:
 
 
 def render_scan(scan: dict) -> None:
-    data, res = scan["data"], scan["res"]
+    data, res = scan_in_language(scan), scan["res"]
     if not data.get("plant_found", True):
         st.image(scan["photo"], width=300)
         st.warning(t("no_plant_found") + " " + "; ".join(map(str, data.get("problems", []))))
@@ -230,6 +308,14 @@ def render_scan(scan: dict) -> None:
         st.markdown(f"**{t('suggested_actions')}**")
         for a in data["immediate_actions"]:
             st.markdown(f"- {a}")
+    if data.get("weather_advice"):
+        st.markdown(f"**⛅ {t('weather_aware', place=scan['place'])}**")
+        for w in data["weather_advice"]:
+            st.markdown(f"- {w}")
+    if scan["place"]:
+        st.caption(t("weather_checked", place=scan["place"]))
+    else:
+        st.caption(t("no_weather_for_scan"))
 
     with st.expander(t("care_routine_species"), expanded=True):
         for k, v in (data.get("care_routine") or {}).items():
@@ -244,7 +330,7 @@ def render_scan(scan: dict) -> None:
         if data.get("avoid_planting_with"):
             st.markdown(f"**🚫 {t('avoid_planting')}:** "
                         + ", ".join(map(str, data["avoid_planting_with"])))
-        read_aloud(scan_speech_text(data), key=f"scan_{scan['id']}")
+        read_aloud(scan_speech_text(data), key=f"scan_{scan['id']}_{LANG}")
 
     if data.get("when_to_get_expert_help"):
         st.info(t("expert_help") + " " + str(data["when_to_get_expert_help"]))
@@ -259,11 +345,12 @@ with tab_scan:
 
     if photo and st.button(t("analyze_plant"), type="primary", disabled=not HAS_AI,
                            help=no_key_help()):
+        with st.spinner(t("checking_weather")):
+            forecast, place = weather_context(location)
         with st.spinner(t("analyzing")):
             try:
-                data, res = ai.analyze_plant(photo.getvalue(), crop, AI_LANG)
-                st.session_state.scan = {"id": uuid.uuid4().hex, "data": data, "res": res,
-                                         "photo": photo.getvalue()}
+                data, res = ai.analyze_plant(photo.getvalue(), crop, AI_LANG, forecast)
+                st.session_state.scan = new_scan(data, res, photo.getvalue(), place)
             except ai.AIUnavailable as exc:
                 ai_error(exc)
             except Exception as exc:
@@ -325,6 +412,11 @@ with tab_batch:
                               text=t("analyzing_n", i=idx, n=len(photos), name=photo.name))
             try:
                 data, res = ai.analyze_plant(photo.getvalue(), crop, AI_LANG)
+                if i18n.looks_untranslated(scan_text(data), LANG):
+                    try:
+                        data = ai.translate_result(data, AI_LANG)
+                    except Exception:
+                        pass  # keep the AI's original wording
                 if not data.get("plant_found", True):
                     status, plant, health = "unclear", "—", "⚪ " + t("no_plant_found")
                 else:
@@ -404,7 +496,8 @@ with tab_growth:
     plants = storage.list_plants()
     with st.expander("➕ " + t("add_plant"), expanded=not plants):
         with st.form("add_plant_form", clear_on_submit=True):
-            last_scan = st.session_state.get("scan", {}).get("data", {})
+            prev = st.session_state.get("scan")
+            last_scan = prev["versions"][prev["lang"]] if prev else {}
             new_name = st.text_input(t("plant_name"), placeholder=t("plant_name_ph"))
             new_species = st.text_input(t("plant_species"),
                                         value=last_scan.get("common_name", "") or crop)
@@ -536,12 +629,12 @@ with tab_growth:
                 with st.spinner(t("thinking")):
                     try:
                         res = ai.growth_assessment(plant["species"], location, records, AI_LANG)
-                        st.session_state.growth_advice = {"plant": pid, "res": res}
+                        st.session_state.growth_advice = {**new_text(res), "plant": pid}
                     except ai.AIUnavailable as exc:
                         ai_error(exc)
             advice = st.session_state.get("growth_advice")
             if advice and advice["plant"] == pid:
-                st.markdown(advice["res"].text)
+                st.markdown(text_in_language(advice))
                 show_provider(advice["res"])
 
         with st.expander("🗑️ " + t("manage_records")):
@@ -571,21 +664,21 @@ with tab_care:
         with st.spinner(t("preparing")):
             try:
                 res = ai.care_routine_for(species.strip(), location, AI_LANG)
-                st.session_state.care = {"id": uuid.uuid4().hex, "res": res}
+                st.session_state.care = new_text(res)
             except ai.AIUnavailable as exc:
                 ai_error(exc)
     if "care" in st.session_state:
         care = st.session_state.care
-        st.markdown(care["res"].text)
+        care_text = text_in_language(care)
+        st.markdown(care_text)
         show_provider(care["res"])
-        read_aloud(care["res"].text, key=f"care_{care['id']}")
+        read_aloud(care_text, key=f"care_{care['id']}_{LANG}")
 
 # ---------- Weather ----------
 with tab_weather:
     st.subheader(t("weather_title", place=location))
     try:
-        geo = weather.geocode(location)
-        data = weather.get_forecast(geo["lat"], geo["lon"])
+        geo, data = cached_weather(location)
         rows = weather.daily_rows(data)
         warning_items = weather.warning_items(rows)
         cur = data["current"]
@@ -625,7 +718,7 @@ with tab_weather:
                 try:
                     res = ai.weather_advice(crop, geo["name"], weather.find_warnings(rows),
                                             weather.summarize(rows), AI_LANG)
-                    st.markdown(res.text)
+                    st.markdown(new_text(res)["texts"][LANG])
                     show_provider(res)
                 except ai.AIUnavailable as exc:
                     ai_error(exc)
@@ -681,7 +774,7 @@ with tab_sensors:
         with st.spinner(t("thinking")):
             try:
                 res = ai.sensor_advice(crop, sim.summary_for_ai(), AI_LANG)
-                st.markdown(res.text)
+                st.markdown(new_text(res)["texts"][LANG])
                 show_provider(res)
             except ai.AIUnavailable as exc:
                 ai_error(exc)

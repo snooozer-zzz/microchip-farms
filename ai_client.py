@@ -53,7 +53,7 @@ def prepare_image(data: bytes, max_side: int = 1024) -> tuple[str, str]:
     return base64.b64encode(buf.getvalue()).decode(), "image/jpeg"
 
 
-def _groq(prompt: str, image: tuple[str, str] | None) -> str:
+def _groq(prompt: str, image: tuple[str, str] | None, system: str = SYSTEM_RULES) -> str:
     key = _cfg("GROQ_API_KEY")
     if not key:
         raise RuntimeError("GROQ_API_KEY not set")
@@ -73,7 +73,7 @@ def _groq(prompt: str, image: tuple[str, str] | None) -> str:
         json={
             "model": model,
             "messages": [
-                {"role": "system", "content": SYSTEM_RULES},
+                {"role": "system", "content": system},
                 {"role": "user", "content": content},
             ],
             "temperature": 0.2,
@@ -84,7 +84,7 @@ def _groq(prompt: str, image: tuple[str, str] | None) -> str:
     return resp.json()["choices"][0]["message"]["content"]
 
 
-def _gemini(prompt: str, image: tuple[str, str] | None) -> str:
+def _gemini(prompt: str, image: tuple[str, str] | None, system: str = SYSTEM_RULES) -> str:
     key = _cfg("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY not set")
@@ -96,7 +96,7 @@ def _gemini(prompt: str, image: tuple[str, str] | None) -> str:
         GEMINI_URL.format(model=_cfg("GEMINI_MODEL", "gemini-flash-latest")),
         headers={"x-goog-api-key": key},
         json={
-            "systemInstruction": {"parts": [{"text": SYSTEM_RULES}]},
+            "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {"temperature": 0.2},
         },
@@ -109,12 +109,15 @@ def _gemini(prompt: str, image: tuple[str, str] | None) -> str:
 def ask_ai(prompt: str, image: tuple[str, str] | None = None,
            language: str = "English") -> AIResult:
     """Try Groq; if it errors or times out, try Gemini."""
+    system = SYSTEM_RULES
     if language and language != "English":
-        prompt += f"\n\nWrite all text meant for the farmer in {language}."
+        rule = f"Write ALL text meant for the farmer in {language}, never in English."
+        system += " " + rule
+        prompt = f"{rule}\n\n{prompt}\n\nReminder: {rule}"
     errors = []
     for name, fn in (("groq", _groq), ("gemini", _gemini)):
         try:
-            text = fn(prompt, image)
+            text = fn(prompt, image, system)
             notes = f"Groq failed ({errors[0]}), used Gemini." if errors else ""
             return AIResult(text=text, provider=name, notes=notes)
         except Exception as exc:  # network, timeout, HTTP error, bad payload
@@ -162,14 +165,25 @@ JSON_LANGUAGE_RULE = (
 )
 
 
-def analyze_plant(image_bytes: bytes, crop_hint: str = "",
-                  language: str = "English") -> tuple[dict, AIResult]:
+WEATHER_RULE = """
+Upcoming weather at the farm:
+{weather}
+Take this weather into account in "immediate_actions", and add a field
+"weather_advice": ["what to do for THIS plant because of the upcoming weather, naming the day"].
+Consider rain (watering, drainage, fungal disease, spraying), heat and sun (shade, extra water),
+wind (staking, shelter) and cold. If the weather poses no risk to this plant, give one item saying so."""
+
+
+def analyze_plant(image_bytes: bytes, crop_hint: str = "", language: str = "English",
+                  weather_context: str = "") -> tuple[dict, AIResult]:
     prompt = PLANT_PROMPT
     if crop_hint:
         prompt += f"\nThe farmer says this may be: {crop_hint}. Verify; do not just trust it."
+    if weather_context:
+        prompt += WEATHER_RULE.format(weather=weather_context)
     if language != "English":
         prompt += JSON_LANGUAGE_RULE.format(language=language)
-    result = ask_ai(prompt, prepare_image(image_bytes))
+    result = ask_ai(prompt, prepare_image(image_bytes), language)
     return parse_json(result.text), result
 
 
@@ -211,7 +225,7 @@ def estimate_height(image_bytes: bytes, species: str = "", reference: str = "non
     )
     if language != "English":
         prompt += (f"\nKeep JSON keys and true/false in English. Write \"method\" in {language}.")
-    result = ask_ai(prompt, prepare_image(image_bytes))
+    result = ask_ai(prompt, prepare_image(image_bytes), language)
     data = parse_json(result.text)
     try:
         data["height_cm"] = float(data["height_cm"]) if data.get("height_cm") is not None else None
@@ -257,3 +271,34 @@ def sensor_advice(crop: str, readings_summary: str, language: str = "English") -
         "Bullet points grouped by zone, most urgent first.",
         language=language,
     )
+
+
+# ---------- Translation (when the AI answered in the wrong language, or the farmer switched) ----------
+
+KEEP_AS_IS = ("plant_found", "health_status", "severity", "needs_additional_care",
+              "scientific_name", "identification_confidence", "diagnosis_confidence",
+              "plant_visible", "height_cm", "confidence")
+
+
+def translate_text(text: str, language: str) -> AIResult:
+    return ask_ai(
+        f"Translate the following text into {language}. Keep the Markdown formatting, "
+        f"numbers and units. Reply with ONLY the translation.\n\n---\n{text}",
+        language=language,
+    )
+
+
+def translate_result(data: dict, language: str) -> dict:
+    """Translate the text values of an AI JSON answer, keeping keys and fixed values."""
+    keep = {k: data[k] for k in KEEP_AS_IS if k in data}
+    rest = {k: v for k, v in data.items() if k not in keep}
+    if not rest:
+        return dict(data)
+    result = ask_ai(
+        f"Translate every text value in this JSON into {language}. Keep the keys, the structure "
+        f"and any numbers unchanged. Reply with ONLY the JSON.\n\n"
+        + json.dumps(rest, ensure_ascii=False),
+        language=language,
+    )
+    translated = parse_json(result.text)
+    return {**data, **{k: translated.get(k, v) for k, v in rest.items()}, **keep}
